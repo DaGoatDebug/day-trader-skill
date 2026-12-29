@@ -56,7 +56,7 @@ What blocks an entry (on top):
 
 Exit code 0 when every order passes, 1 when any order is blocked.
 The verdicts go to trader/state/risk.json with a fingerprint of each order,
-so trader-broker only shows an order as ready if THIS exact order passed today.
+so trader-autopilot only sends an order if THIS exact order passed.
 """
 
 import argparse
@@ -269,7 +269,7 @@ def read_json(path, what, required=True):
 
 
 def fingerprint(order):
-    """Same function in trader-broker/ticket.py: the exact order that was checked."""
+    """Same function in trader-autopilot/autopilot.py: the exact order that was checked."""
     core = {k: order[k] for k in ALPACA_FIELDS if k in order and order[k] is not None}
     blob = json.dumps(core, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
@@ -331,7 +331,7 @@ def rec_day(rec):
 
 
 def rec_is_entry(rec):
-    """trader-broker logs the kind trader-risk gave; older records: a buy is an entry."""
+    """trader-autopilot logs the kind trader-risk gave; older records: a buy is an entry."""
     k = rec.get("kind")
     if k:
         return k == "entry"
@@ -339,7 +339,7 @@ def rec_is_entry(rec):
 
 
 def placed_today(state, today):
-    """Orders recorded as placed today by trader-broker."""
+    """Orders recorded as placed today by trader-autopilot."""
     out = []
     for rec in (state or {}).get("orders", []):
         if rec.get("status") == "placed" and rec_day(rec) == today:
@@ -469,7 +469,7 @@ def check(orders, cfg, portfolio=None, prices=None, state=None, today=None, now=
                 reasons.append("format: a bracket order needs both take_profit_limit_price and "
                                "stop_loss_stop_price")
         elif oc or o.get("advanced_instructions"):
-            warns.append("advanced order (%s): check every leg before you say yes"
+            warns.append("advanced order (%s): check every leg before it is sent"
                          % (oc or "advanced_instructions"))
 
         # asset
@@ -565,7 +565,7 @@ def check(orders, cfg, portfolio=None, prices=None, state=None, today=None, now=
                 over = held <= 0
             if over and not c.get("allow_short"):
                 reasons.append("short: selling more %s than you hold (%s shares); short selling is off. "
-                               "If you bought it, record the fill first (ticket.py fill)" % (sym, _num(held)))
+                               "If you bought it, update the portfolio first (autopilot.py sync)" % (sym, _num(held)))
 
         # day-trade checks: stop, loss, reward:risk, daily loss, trades, window, pdt
         max_loss = risk_ps = rr = stop = target = None
@@ -737,7 +737,7 @@ def report(res):
     if res["block"]:
         lines.append("Blocked orders do not go to the broker. Fix the order or your rules, then check again.")
     else:
-        lines.append("Every order passed. trader-broker still asks you yes or no for each one.")
+        lines.append("Every order passed. trader-autopilot can send them.")
     lines.append("Education and tooling, not financial advice.")
     return "\n".join(lines)
 
@@ -772,7 +772,7 @@ def main(argv=None):
     ap.add_argument("--portfolio", default="trader/portfolio.json",
                     help="your account; if missing, a fresh account funded with the budget")
     ap.add_argument("--prices", default="trader/prices.json")
-    ap.add_argument("--state", default="trader/state/broker.json", help="what trader-broker placed today")
+    ap.add_argument("--state", default="trader/state/broker.json", help="what trader-autopilot placed today")
     ap.add_argument("--now", help="pretend it is this New York time, e.g. \"2026-10-19 10:15\"")
     ap.add_argument("--today", help="YYYY-MM-DD (default: today in New York)")
     ap.add_argument("--out", default="trader/state/risk.json", help="where the verdicts are recorded")

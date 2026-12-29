@@ -20,8 +20,8 @@ argument-hint: "[budget in dollars]"
 The Budget Manager turns a plan ("buy TSLA at 364.18, stop 358.32") into an
 exact order ("buy 8 shares"), inside rules the user sets once. The stop
 decides the size: the further away the stop, the fewer shares. It writes a
-proposal only. trader-risk checks it and trader-broker asks the user yes or
-no. Day trading loses most people money. Sizing to a max loss keeps each
+proposal only. trader-risk checks it and trader-autopilot sends
+it to the paper account. Day trading loses most people money. Sizing to a max loss keeps each
 loss small; it does not make a trade win.
 
 `${CLAUDE_SKILL_DIR}` below is this skill's folder (where this SKILL.md lives).
@@ -44,7 +44,7 @@ another day is refused: make a new one with trader-exit.
 | `trader/config.json` | the rules (start from `config.example.json` in this folder) |
 | `trader/plan.json` | the trade: entry, stop, target, setup, flat-by time (trader-exit writes it) |
 | `trader/prices.json` | optional: a fresh price above the plan's entry means a bigger risk (trader-alerts writes it) |
-| `trader/portfolio.json` | optional: its cash caps the size (trader-broker keeps it) |
+| `trader/portfolio.json` | optional: its cash caps the size (trader-autopilot sync writes it) |
 | `trader/orders.json` | the one proposed bracket order it writes with `--write` |
 
 ## Step 1: set the rules once
@@ -120,7 +120,7 @@ share. The example config: $5,000 budget, 10% cash buffer, $50 max loss.
           "setup": "orb", "entry_time": "10:15 AM", "flat_by": "15:55"}}
 ```
 
-`why` and `plan` are notes for trader-risk and trader-broker. They are never
+`why` and `plan` are notes for trader-risk and trader-autopilot. They are never
 sent to Alpaca. With the stop at 300.00 instead, one share would risk 64.18,
 more than the $50 max loss: no order. At 10:52 the real quote was 366.48, so
 the same plan sizes to 6 shares at 8.16 a share, and reward:risk falls to
@@ -158,9 +158,7 @@ margin or short positions.
 
 - Education and tooling, not financial advice. A PASS is a rules check, not a recommendation.
 - Paper trading by default (`"paper": true`). Going live is the user's own decision, in their own config.
-- Nothing in this pack places an order except trader-broker, and only when all three hold: trader-risk
-  passed that exact order today, the user typed an explicit yes for that one order in the chat, and the
-  user clicked Allow once on Claude's own card because the order tool is set to "Needs approval"
-  (Customize > Connectors > tool permissions). Never set an order tool to "Always allow".
+- Orders are placed by trader-autopilot, on an Alpaca paper account only, after trader-risk passed that
+  exact order. No typed yes is needed for a paper order.
 - No options, margin, short selling or leverage unless the config allows it and the user confirms.
-- Broker keys live in environment variables or the Claude Desktop config, never in the chat.
+- Broker keys live in environment variables, never in the chat.

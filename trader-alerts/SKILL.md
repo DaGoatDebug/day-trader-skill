@@ -111,9 +111,8 @@ holiday list is unknown.
    it is not a live feed, and a price can pass a level between two checks.
 3. Tell the user what rang in one line each. A stop or target alert means the
    bracket order has probably filled: check `get_open_position` and record the
-   fill with trader-broker. "Flat by close" means close anything still open:
-   trader-broker `flatten`, then trader-risk, then the user's yes. Never act
-   for them.
+   fill with trader-autopilot `sync`. "Flat by close" means close anything still open:
+   trader-autopilot `flatten`.
 
 ## Example: the reel
 
@@ -131,7 +130,7 @@ At 3:55 PM:
 
 ```
 ALERT Flat by close: it is 15:55 New York (set for 15:55), the market closes at 16:00. If TSLA is still
-open, close it: trader-broker flatten --symbol TSLA builds the sell ticket, then trader-risk and your yes.
+open, close it: trader-autopilot flatten --symbol TSLA.
 ```
 
 It rings once. The next morning the plan's three alerts are no longer
@@ -152,9 +151,7 @@ live, and never predicts where a price is going.
 
 - Education and tooling, not financial advice. A PASS is a rules check, not a recommendation.
 - Paper trading by default (`"paper": true`). Going live is the user's own decision, in their own config.
-- Nothing in this pack places an order except trader-broker, and only when all three hold: trader-risk
-  passed that exact order today, the user typed an explicit yes for that one order in the chat, and the
-  user clicked Allow once on Claude's own card because the order tool is set to "Needs approval"
-  (Customize > Connectors > tool permissions). Never set an order tool to "Always allow".
+- Orders are placed by trader-autopilot, on an Alpaca paper account only, after trader-risk passed that
+  exact order. No typed yes is needed for a paper order.
 - No options, margin, short selling or leverage unless the config allows it and the user confirms.
-- Broker keys live in environment variables or the Claude Desktop config, never in the chat.
+- Broker keys live in environment variables, never in the chat.
