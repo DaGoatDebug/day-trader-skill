@@ -9,7 +9,7 @@ from contextlib import redirect_stdout, redirect_stderr
 from _load import load, ROOT, FIX
 
 check = load("trader-risk", "check")
-ticket = load("trader-broker", "ticket")
+autopilot = load("trader-autopilot", "autopilot")
 
 CFG_PATH = os.path.join(ROOT, "trader-budget", "config.example.json")
 TSLA_PATH = os.path.join(FIX, "trader-risk", "orders-tsla.json")
@@ -108,11 +108,11 @@ class TheReel(unittest.TestCase):
 
     def test_fingerprint_is_shared_with_the_broker(self):
         o = tsla()
-        self.assertEqual(check.fingerprint(o), ticket.fingerprint(o))
+        self.assertEqual(check.fingerprint(o), autopilot.fingerprint(o))
         self.assertEqual(check.fingerprint(dict(o, why="anything", plan={})), check.fingerprint(o))
         self.assertNotEqual(check.fingerprint(dict(o, qty="9")), check.fingerprint(o))
         self.assertNotEqual(check.fingerprint(dict(o, stop_loss_stop_price="358.00")), check.fingerprint(o))
-        self.assertEqual(check.ALPACA_FIELDS, ticket.ALPACA_FIELDS)
+        self.assertEqual(check.ALPACA_FIELDS, autopilot.ALPACA_FIELDS)
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as d:
@@ -337,7 +337,7 @@ class Exits(unittest.TestCase):
         res = check.check([dict(self.SELL, qty="9")], cfg(), portfolio=self.PF, now=at(NOW))
         self.assertIn("short: selling more TSLA than you hold (8 shares)", reasons(res))
         res = check.check([self.SELL], cfg(), now=at(NOW))
-        self.assertIn("record the fill first", reasons(res))
+        self.assertIn("update the portfolio first", reasons(res))
 
     def test_buy_then_sell_in_one_batch(self):
         res = check.check([tsla(), self.SELL], cfg(), now=at(NOW))

@@ -113,7 +113,7 @@ If the user wants to act on it, it goes the long way: a disclosure is weeks
 old, so it is a reason to look at a chart, not a setup. `/trader-scanner`
 and `/trader-entry` decide if there is a trade today; then shares only (the
 config has `allow_options: false`), sized by `/trader-budget`, checked by
-`/trader-risk`, placed by `/trader-broker` only after their yes.
+`/trader-risk`, placed by `/trader-autopilot` on the paper account.
 
 ## The Senate: the manual route
 
@@ -146,11 +146,7 @@ does not click it or automate it. The route:
 - Education and tooling, not financial advice. Nothing in this pack is a
   recommendation to buy or sell anything.
 - Paper trading by default (`"paper": true` in `trader/config.json`).
-- Nothing places an order except `/trader-broker`, and only after
-  `/trader-risk` passes AND the user types an explicit yes for that order in
-  the chat, AND the brokerage tool is set to "Needs approval" in Claude
-  (Customize > Connectors > tool permissions) so Claude's own "Allow once /
-  Deny" card appears too. Never "Always allow" an order tool.
+- Paper orders go through `/trader-autopilot`, after `/trader-risk` passes.
 - No options, margin, shorting or leverage unless the config allows it and
   the user confirms.
 - Congressional trades are PUBLIC disclosures filed up to 45 days after the

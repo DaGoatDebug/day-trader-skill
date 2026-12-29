@@ -11,19 +11,18 @@ description: >-
   tickers, order size, position cap, cash buffer, margin, short sales,
   options and crypto, malformed or bad bracket orders, duplicates and a daily
   order limit. Getting out is never blocked by a day limit. Prints PASS or
-  BLOCK with the reason and records the verdicts so trader-broker only shows
-  an order that passed. Use when the user says "check my order", "is this
+  BLOCK with the reason and records the verdicts so trader-autopilot only
+  sends an order that passed. Use when the user says "check my order", "is this
   safe", "risk check", "does this break my rules", "can I take this trade",
-  "how much have I risked today", or before /trader-broker, always.
+  "how much have I risked today", or before /trader-autopilot, always.
 argument-hint: "[path to orders.json]"
 ---
 
 # trader-risk
 
 The Risk Manager is the gate between a proposal and the broker. Every order
-written by trader-budget or trader-broker's flatten passes through it. A
-BLOCK is final for that order: it does not go to the user for a yes, and it
-does not go to the broker. Most people who day trade lose money. These limits
+written by trader-budget passes through it. A
+BLOCK is final for that order: it does not go to the broker. Most people who day trade lose money. These limits
 keep each loss and each day's losses small. They do not make a trade win.
 
 `${CLAUDE_SKILL_DIR}` below is this skill's folder (where this SKILL.md lives).
@@ -39,7 +38,7 @@ python3 "${CLAUDE_SKILL_DIR}/check.py" --now "2026-10-19 10:15"  # pin the clock
 
 | file | what |
 | --- | --- |
-| `trader/orders.json` | the proposed orders (trader-budget, or trader-broker's flatten) |
+| `trader/orders.json` | the proposed orders (trader-budget) |
 | `trader/config.json` | the limits (trader-budget ships `config.example.json`) |
 | `trader/portfolio.json` | cash and holdings; if missing, a fresh account funded with the budget |
 | `trader/prices.json` | a fresh price raises the entry it measures risk from; also values holdings |
@@ -86,7 +85,7 @@ How the numbers work:
   understate the risk at 10:55 after the price ran up. An older price is not
   used, and it says so.
 - **Daily loss** counts the full max loss of every entry placed today, win or
-  lose, as trader-broker logged it. Three full-size trades use up a $150 day.
+  lose, as trader-autopilot logged it. Three full-size trades use up a $150 day.
 - **The window** is New York time, worked out in the tool (daylight saving
   included), never from the computer's clock zone. Weekends and NYSE holidays
   are closed. On a 1:00 p.m. early close the window ends 3 hours earlier too.
@@ -113,7 +112,7 @@ not at the broker, a price too old to use, an early close today.
    BLOCK, give the reason and the fix (fewer shares, a closer stop from
    trader-exit, wait for the window, or skip the trade). Never change a
    limit yourself.
-4. If the order changes in any way, run the check again. trader-broker matches
+4. If the order changes in any way, run the check again. trader-autopilot matches
    each order to its verdict by fingerprint, so an edited order is not ready
    until it passes again, and a verdict from yesterday does not count today.
 
@@ -149,7 +148,7 @@ it is after the 3:30 entry cutoff: it is an exit.
 
 ## Rules
 
-- A PASS only means the order is allowed to be shown to the user. It is not a yes.
+- A PASS only means the order is inside the limits. It is not a prediction.
 - Every number comes from the config, the order, the portfolio, the prices or the broker log.
 - Free Yahoo prices are unofficial and can lag; the broker's price is the one that fills, and a
   stop can fill worse than its price in a fast market.
@@ -158,15 +157,13 @@ it is after the 3:30 entry cutoff: it is an exit.
 
 It never places an order, never edits an order to make it pass, never
 loosens a limit, never blocks a sell that only gets the user out, and never
-treats a PASS as the user's yes.
+treats a PASS as a reason to trade.
 
 ## Safety
 
 - Education and tooling, not financial advice. A PASS is a rules check, not a recommendation.
 - Paper trading by default (`"paper": true`). Going live is the user's own decision, in their own config.
-- Nothing in this pack places an order except trader-broker, and only when all three hold: trader-risk
-  passed that exact order today, the user typed an explicit yes for that one order in the chat, and the
-  user clicked Allow once on Claude's own card because the order tool is set to "Needs approval"
-  (Customize > Connectors > tool permissions). Never set an order tool to "Always allow".
+- Orders are placed by trader-autopilot, on an Alpaca paper account only, after trader-risk passed that
+  exact order. No typed yes is needed for a paper order.
 - No options, margin, short selling or leverage unless the config allows it and the user confirms.
-- Broker keys live in environment variables or the Claude Desktop config, never in the chat.
+- Broker keys live in environment variables, never in the chat.
