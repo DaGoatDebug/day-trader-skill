@@ -23,7 +23,7 @@ python3 "${CLAUDE_SKILL_DIR}/autopilot.py" sync             # before trader-budg
 python3 "${CLAUDE_SKILL_DIR}/autopilot.py" run --dry-run    # what would be sent
 python3 "${CLAUDE_SKILL_DIR}/autopilot.py" run              # send it
 python3 "${CLAUDE_SKILL_DIR}/autopilot.py" status           # equity, positions, open orders
-python3 "${CLAUDE_SKILL_DIR}/autopilot.py" flatten          # cancel everything open and close
+python3 "${CLAUDE_SKILL_DIR}/autopilot.py" flatten          # close what this skill bought; --all closes the whole account
 python3 "${CLAUDE_SKILL_DIR}/autopilot.py" log --all
 ```
 
@@ -42,7 +42,7 @@ python3 "${CLAUDE_SKILL_DIR}/autopilot.py" log --all
 3. trader-budget writes `trader/orders.json`.
 4. trader-risk `check.py`. A BLOCK ends it. Do not loosen a limit to get a pass.
 5. `run`, within 10 minutes of the check. Then `status` to confirm the fill.
-6. By `flat_by` (15:55 New York): `flatten`, then `status` until nothing is held.
+6. By `flat_by` (15:55 New York): `flatten`, then `status` until none of its own trades is held.
 7. Write down the setup, the reason, the plan and the result, wins and losses alike.
 
 ## What stops an entry
@@ -55,6 +55,11 @@ python3 "${CLAUDE_SKILL_DIR}/autopilot.py" log --all
 | the same order was already sent today | the log, and Alpaca's client order id |
 | `trader/HALT` exists | create the file to stop new entries, delete it to resume |
 | `"paper"` is not true | `trader/config.json` |
+
+`flatten` closes only symbols this skill sent an order for in the last 7 days,
+and names every other position it leaves alone. If the user holds the same
+symbol, their shares are closed too, so do not trade a symbol they already hold.
+Use `flatten --all` only when the user asks to close the whole account.
 
 `flatten` ignores all of these: getting out always works. While the market is
 closed, a closing order waits for the next open.
