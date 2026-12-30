@@ -7,7 +7,9 @@ trader-risk passed is sent. The limits in trader/config.json are what decide.
     python3 autopilot.py run              # place every order trader-risk passed
     python3 autopilot.py run --dry-run    # show what would be sent, send nothing
     python3 autopilot.py sync             # copy cash and positions from Alpaca
-    python3 autopilot.py flatten [--symbol TSLA]   # cancel its orders, close it
+    python3 autopilot.py flatten          # close what this tool bought, nothing else
+    python3 autopilot.py flatten --symbol TSLA   # cancel its orders, close it
+    python3 autopilot.py flatten --all    # close the whole account
     python3 autopilot.py status           # account, positions, open orders
     python3 autopilot.py log              # today's records
 
@@ -36,6 +38,8 @@ import urllib.request
 
 BASE = "https://paper-api.alpaca.markets"
 MAX_CHECK_AGE = 600   # seconds a trader-risk PASS stays usable
+ID_PREFIX = "autopilot-"
+OWN_DAYS = 7          # how far back flatten looks for this tool's own orders
 ALPACA_FIELDS = ("symbol", "side", "qty", "notional", "type", "time_in_force", "limit_price",
                  "stop_price", "trail_price", "trail_percent", "extended_hours", "client_order_id",
                  "order_class", "take_profit_limit_price", "stop_loss_stop_price",
@@ -118,7 +122,7 @@ def payload(order, today):
             if order.get("stop_loss_limit_price") is not None:
                 out["stop_loss"]["limit_price"] = str(order["stop_loss_limit_price"])
     # the same order on the same day always has the same id, so a retry cannot send it twice
-    out["client_order_id"] = "autopilot-%s-%s" % (today, fingerprint(order))
+    out["client_order_id"] = "%s%s-%s" % (ID_PREFIX, today, fingerprint(order))
     return out
 
 
@@ -239,11 +243,32 @@ def cmd_sync(a):
     return 0
 
 
+def own_symbols(today):
+    """Symbols this tool sent an order for in the last OWN_DAYS days. Read from
+    Alpaca's order ids, not the local log, so a lost log hides nothing."""
+    after = datetime.date.fromisoformat(today) - datetime.timedelta(days=OWN_DAYS)
+    out, until = set(), ""
+    while True:
+        got = api("GET", "/v2/orders?status=all&nested=false&direction=desc&limit=500&after=%sT00:00:00Z%s"
+                  % (after, until))
+        out |= {o["symbol"] for o in got if str(o.get("client_order_id") or "").startswith(ID_PREFIX)}
+        if len(got) < 500:
+            return out
+        until = "&until=" + urllib.parse.quote(got[-1]["submitted_at"], safe="")
+
+
 def cmd_flatten(a):
     clock = api("GET", "/v2/clock")
-    want = a.symbol.upper() if a.symbol else None
-    pos = [p for p in api("GET", "/v2/positions") if want in (None, p["symbol"])]
-    orders = [o for o in api("GET", "/v2/orders?status=open&nested=false&limit=500") if want in (None, o["symbol"])]
+    want = None if a.all else {a.symbol.upper()} if a.symbol else own_symbols(clock["timestamp"][:10])
+    held = api("GET", "/v2/positions")
+    pos = [p for p in held if want is None or p["symbol"] in want]
+    orders = [o for o in api("GET", "/v2/orders?status=open&nested=false&limit=500")
+              if want is None or o["symbol"] in want]
+    if not a.all and not a.symbol:
+        for p in held:
+            if p not in pos:
+                print("LEFT ALONE %s %s: not bought by this tool (--symbol %s closes it)"
+                      % (p["qty"], p["symbol"], p["symbol"]))
     for o in orders:   # a bracket's open legs hold the shares, so they go first
         try:
             api("DELETE", "/v2/orders/" + o["id"])
@@ -310,7 +335,9 @@ def main(argv=None):
     p.set_defaults(fn=cmd_run)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     p = sub.add_parser("flatten")
-    p.add_argument("--symbol")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--symbol", help="close only this one, whoever opened it")
+    g.add_argument("--all", action="store_true", help="close every position in the account")
     p.add_argument("--wait", type=float, default=1.0, help=argparse.SUPPRESS)
     p.set_defaults(fn=cmd_flatten)
     sub.add_parser("status").set_defaults(fn=cmd_status)

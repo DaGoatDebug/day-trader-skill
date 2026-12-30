@@ -153,6 +153,21 @@ class Autopilot(unittest.TestCase):
         gone = [p for m, p, b in f.calls if m == "DELETE"]
         self.assertEqual(gone, ["/v2/orders/leg"] + ["/v2/positions/TSLA"] * 3)
 
+    def test_flatten_leaves_positions_it_did_not_open(self):
+        def fake():
+            return Fake(positions=[{"symbol": "TSLA", "qty": "8"}, {"symbol": "CMG", "qty": "104"}],
+                        orders=[{"id": "mine", "symbol": "TSLA", "client_order_id": "autopilot-2026-10-19-abc"},
+                                {"id": "theirs", "symbol": "CMG", "client_order_id": "2b17e32b"}])
+        f = fake()
+        code, out = self.go(f, "flatten", "--wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([p for m, p, b in f.calls if m == "DELETE"], ["/v2/orders/mine", "/v2/positions/TSLA"])
+        self.assertIn("LEFT ALONE 104 CMG", out)
+        f = fake()
+        self.go(f, "flatten", "--all", "--wait", "0")
+        self.assertEqual([p for m, p, b in f.calls if m == "DELETE"],
+                         ["/v2/orders/mine", "/v2/orders/theirs", "/v2/positions/TSLA", "/v2/positions/CMG"])
+
     def test_sync_writes_a_portfolio_trader_risk_can_read(self):
         f = Fake(positions=[{"symbol": "TSLA", "qty": "8", "cost_basis": "2913.44"}])
         self.assertEqual(self.go(f, "sync")[0], 0)
